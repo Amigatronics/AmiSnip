@@ -114,3 +114,5 @@ Programmed in 68000 assembly by **Isra Ortuño (Gogeta) - Amigatronics**, with t
 ## License
 
 Released under the [MIT License](LICENSE).
+
+<a href="https://ko-fi.com/amigatronics"><img src="https://amigatronics.com/wp-content/uploads/2026/12/kofi-buy-us-a-coffee.png" alt="Buy us a coffee at ko-fi.com" height="36"></a>

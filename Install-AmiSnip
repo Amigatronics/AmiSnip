@@ -1,14 +1,15 @@
-; $VER: Install-AmiSnip 1.3 (22.11.2026)
+; $VER: Install-AmiSnip 1.4 (27.12.2026)
 ; Installer script for AmiSnip - by Amigatronics
 
 (set @app-name "AmiSnip")
 
 (message
-  "\nAmiSnip 1.3\n\n"
+  "\nAmiSnip 1.4\n\n"
   "Capture any area of the screen with the mouse,\n"
   "like Win+Shift+S on Windows.\n\n"
-  "This installs the AmiSnip commodity and its\n"
-  "preferences editor (SYS:Prefs/AmiSnipPrefs).\n\n"
+  "This installs the AmiSnip commodity, its\n"
+  "preferences editor (SYS:Prefs/AmiSnipPrefs)\n"
+  "and the updater (SYS:Prefs/AmiSnipUpdate).\n\n"
   "If AmiSnip 1.0 is running, quit it first from Exchange.\n\n"
   "by Amigatronics - https://amigatronics.com"
 )
@@ -58,6 +59,14 @@
   (infos)
   (noposition)
 )
+(complete 80)
+
+(copyfiles
+  (prompt "Installing the AmiSnip updater")
+  (help @copyfiles-help)
+  (source "AmiSnipUpdate")
+  (dest "SYS:Prefs")
+)
 (complete 90)
 
 (if
@@ -71,9 +80,11 @@
 (complete 100)
 
 (exit
-  "AmiSnip 1.3 is installed.\n\n"
+  "AmiSnip 1.4 is installed.\n\n"
   "Press LAmiga+Shift+S to capture an area of the screen.\n\n"
   "Change the settings with SYS:Prefs/AmiSnipPrefs,\n"
-  "or with \"Show\" in Exchange.\n\n"
+  "or with \"Show\" in Exchange.\n"
+  "\"Check for updates...\" in the preferences\n"
+  "installs new versions.\n\n"
   "by Amigatronics"
 )

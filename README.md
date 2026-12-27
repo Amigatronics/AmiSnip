@@ -4,9 +4,9 @@
 
 AmiSnip is a small commodity that lets you capture any area of the screen with the mouse, the same way Windows does with Win+Shift+S.
 
-- **Version:** 1.3
+- **Version:** 1.4
 - **Requires:** AmigaOS 3.0+, 68000+; Picasso96 or CyberGraphX (`cybergraphics.library`) for RTG screens
-- **Download:** [Aminet (util/cdity)](https://aminet.net/package/util/cdity/AmiSnip)
+- **Download:** [GitHub releases](https://github.com/Amigatronics/AmiSnip/releases/latest) · [Aminet (util/cdity)](https://aminet.net/package/util/cdity/AmiSnip)
 
 ## How it works
 
@@ -26,7 +26,7 @@ It works with native screens (OCS/ECS/AGA, including EHB and HAM) and with RTG s
 
 ## Installation
 
-Double-click **Install-AmiSnip**. The installer copies the commodity to `SYS:WBStartup` (or another drawer you choose) and the preferences editor to `SYS:Prefs`, and can start AmiSnip straight away.
+Double-click **Install-AmiSnip**. The installer copies the commodity to `SYS:WBStartup` (or another drawer you choose) and the preferences editor and the updater (`AmiSnipUpdate`) to `SYS:Prefs`, and can start AmiSnip straight away.
 
 If you have AmiSnip 1.0 running, quit it from Exchange before installing.
 
@@ -73,6 +73,12 @@ AmiSnip [QUIT] [CX_PRIORITY=<n>]
 
 `QUIT` stops a running AmiSnip.
 
+## Updates
+
+**Check for updates...** in the preferences (button or Project menu) looks for a newer AmiSnip and, if you want, installs it: the commodity wherever it is, the preferences editor and the updater. A running AmiSnip is stopped and started again.
+
+It looks at the latest release here on GitHub first. That needs a TCP/IP stack and AmiSSL 6.1 or newer (68020+). Without AmiSSL, or if GitHub does not answer, it looks on Aminet, which works over plain HTTP. Nothing is changed if the download is damaged.
+
 ## Notes
 
 **File formats**
@@ -95,10 +101,12 @@ The clipboard always gets IFF ILBM.
 - AmigaOS 3.0 or newer (3.1, 3.2 and CaffeineOS are the targets), 68000+
 - The About picture in the preferences needs OS 3.1 or newer
 - For RTG screens: Picasso96 or CyberGraphX (`cybergraphics.library`)
+- For updates: a TCP/IP stack (`bsdsocket.library`); AmiSSL 6.1+ for GitHub, otherwise Aminet is used
 - RTG captures need about 3 x width x height bytes of free memory twice (about 12 MB for 1920x1080)
 
 ## History
 
+- **1.4** (27.12.2026) "Check for updates..." in the preferences: installs the latest version from GitHub (with AmiSSL) or from Aminet. Captures of 8-bit RTG screens (e.g. a picture shown by MultiView on its own screen) no longer come out black. Works with little chip memory free.
 - **1.3** (22.11.2026) Format selector in the floating menu.
 - **1.2.1** (21.11.2026) Moving the floating menu or the save requester no longer leaves grey trails on the frozen screen.
 - **1.2** (21.11.2026) New formats: compressed PNG, JPEG (with quality setting), BMP and GIF. HAM captures can be saved in every format. New icons.
@@ -107,7 +115,7 @@ The clipboard always gets IFF ILBM.
 
 ## Credits
 
-Programmed in 68000 assembly by **Isra Ortuño (Gogeta) - Amigatronics**, with the help of Claude (Anthropic).
+Programmed in 68000 assembly by **Isra Ortuño (Gogeta) - Amigatronics**, with the help of Claude (Anthropic). The updater (`Source/Update`) is written in C.
 
 [amigatronics.com](https://amigatronics.com) · [en.amigatronics.com](https://en.amigatronics.com) · amigatronics@amigatronics.com
 

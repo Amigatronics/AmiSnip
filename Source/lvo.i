@@ -74,12 +74,14 @@ _LVOBltBitMap           equ -30
 _LVOTextLength          equ -54
 _LVOText                equ -60
 _LVOInitRastPort        equ -198
+_LVOInitBitMap          equ -390
 _LVOWaitBlit            equ -228
 _LVOMove                equ -240
 _LVORectFill            equ -306
 _LVOSetAPen             equ -342
 _LVOSetDrMd             equ -354
 _LVOBltBitMapRastPort   equ -606
+_LVOReadPixelArray8     equ -780
 _LVOGetVPModeID         equ -792
 _LVOObtainBestPenA      equ -840
 _LVOSetABPenDrMd        equ -894
@@ -266,3 +268,6 @@ HOTKEYLEN               equ 80
 PATHLEN                 equ 256
 PREFS_MAGIC             equ 'ASNP'
 PREFS_VERSION           equ 1
+_LVOEasyRequestArgs     equ -588
+_LVOGetProgramDir equ -600
+_LVONameFromLock equ -402

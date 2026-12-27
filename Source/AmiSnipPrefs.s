@@ -1,5 +1,5 @@
 ;=====================================================================
-; AmiSnipPrefs 1.1 - preferences editor for the AmiSnip commodity
+; AmiSnipPrefs 1.4 - preferences editor for the AmiSnip commodity
 ; by Amigatronics - https://amigatronics.com
 ;
 ; Writes ENV:AmiSnip.prefs (Use) and ENVARC:AmiSnip.prefs (Save).
@@ -33,6 +33,7 @@ G_SAVE                  equ 12
 G_USE                   equ 13
 G_CANCEL                equ 14
 G_JPEGQ                 equ 15
+G_UPDATE                equ 16
 
 MARGIN                  equ 10
 
@@ -64,7 +65,7 @@ Start:
 .exit:  move.l  d7,d0
         rts
 
-        dc.b    "$VER: AmiSnipPrefs 1.3 (22.11.2026) by Amigatronics",0
+        dc.b    "$VER: AmiSnipPrefs 1.4 (27.12.2026) by Amigatronics",0
         even
 
 ;---------------------------------------------------------------------
@@ -241,7 +242,7 @@ OpenGUI:
         bge     .wok
         move.l  d1,d0
 .wok:   move.l  d0,InnerW
-        moveq   #10,d0
+        moveq   #11,d0
         mulu.w  Step+2,d0
         add.l   RowH,d0
         add.l   #MARGIN*2+4,d0
@@ -362,8 +363,23 @@ OpenGUI:
         lea     LBeep,a0
         moveq   #9,d7
         bsr     MakeCheck
-        ; buttons
+        ; row 9: check for updates (centred, as wide as the hotkey field)
         moveq   #10,d0
+        bsr     RowY
+        move.l  d0,d2
+        move.l  X0,d1
+        move.l  FW,d3
+        add.l   SBW,d3
+        addq.l  #4,d3
+        move.l  RowH,d4
+        moveq   #PLACETEXT_IN,d5
+        lea     NoTags,a2
+        lea     LUpdate,a0
+        moveq   #G_UPDATE,d6
+        moveq   #BUTTON_KIND,d0
+        bsr     MakeGad
+        ; buttons
+        moveq   #11,d0
         bsr     RowY
         addq.l  #4,d0
         move.l  d0,d2
@@ -606,6 +622,9 @@ EventLoop:
         bra     .quit
 .g8:    cmp.w   #G_CANCEL,d0
         beq     .quit
+        cmp.w   #G_UPDATE,d0
+        bne     .msg
+        bsr     CheckUpdates
         bra     .msg
 .menu:  cmp.w   #MENUNULL,d3
         beq     .msg
@@ -629,7 +648,11 @@ EventLoop:
         bsr     DefaultPrefs
         bsr     Refresh
         bra     .msg
-.n3:    cmp.l   #4,d0
+.n3:    cmp.l   #5,d0
+        bne     .n5
+        bsr     CheckUpdates
+        bra     .msg
+.n5:    cmp.l   #4,d0
         bne     .msg
         bsr     DefaultPrefs
         lea     ArcPrefsName,a0
@@ -637,6 +660,61 @@ EventLoop:
         bsr     Refresh
         bra     .msg
 .quit:  movem.l (sp)+,d2-d7/a2-a6
+        rts
+
+; start PROGDIR:AmiSnipUpdate on its own (it shows its own window)
+CheckUpdates:
+        movem.l d2-d4/a2-a3/a6,-(sp)
+        move.l  DosBase,a6
+        ; full path of PROGDIR:AmiSnipUpdate (the new shell has no PROGDIR:)
+        lea     UpdCmd,a0
+        move.b  #'"',(a0)+
+        clr.b   (a0)
+        CALL    GetProgramDir
+        move.l  d0,d1
+        beq     .missing
+        move.l  #UpdCmd+1,d2
+        move.l  #250,d3
+        CALL    NameFromLock
+        tst.l   d0
+        beq     .missing
+        move.l  #UpdCmd+1,d1
+        move.l  #UpdName,d2
+        move.l  #250,d3
+        CALL    AddPart
+        tst.l   d0
+        beq     .missing
+        move.l  #UpdCmd+1,d1
+        moveq   #-2,d2                  ; ACCESS_READ
+        CALL    Lock
+        move.l  d0,d1
+        beq     .missing
+        CALL    UnLock
+        lea     UpdCmd,a0
+.e:     tst.b   (a0)+
+        bne     .e
+        move.b  #'"',-1(a0)
+        clr.b   (a0)
+        move.l  #NilName,d1
+        move.l  #MODE_NEWFILE,d2
+        CALL    Open
+        move.l  d0,UT_In
+        move.l  #UpdCmd,d1
+        move.l  #UpdTags,d2
+        CALL    SystemTagList
+        cmp.l   #-1,d0
+        bne     .x
+        move.l  UT_In,d1
+        beq     .missing
+        CALL    Close
+.missing:
+        move.l  IntBase,a6
+        move.l  Win,a0
+        lea     UpdEasy,a1
+        sub.l   a2,a2
+        sub.l   a3,a3
+        CALL    EasyRequestArgs
+.x:     movem.l (sp)+,d2-d4/a2-a3/a6
         rts
 
 ; gadgets -> Prefs
@@ -1394,6 +1472,10 @@ NewMenus:
         dc.w    0
         dc.l    0,1
         dc.b    NM_ITEM,0
+        dc.l    MUpdate,0
+        dc.w    0
+        dc.l    0,5
+        dc.b    NM_ITEM,0
         dc.l    -1,0                    ; NM_BARLABEL
         dc.w    0
         dc.l    0,0
@@ -1422,6 +1504,15 @@ LeftLabels:
         dc.l    LHotkey,LSaveDir,LFormat,LJpegQ,LAction,LViewer,LDim,LColor,0
 ButtonLabels:
         dc.l    LSave,LUse,LCancel,0
+UpdTags:
+        dc.l    SYS_Input
+UT_In:  dc.l    0
+        dc.l    SYS_Output,0
+        dc.l    SYS_Asynch,1
+        dc.l    NP_StackSize,16384
+        dc.l    TAG_DONE
+UpdEasy:
+        dc.l    20,0,UpdTitle,UpdText,LOK
 FormatLabels:
         dc.l    CF0,CF1,CF2,CF3,CF4,0
 ActionLabels:
@@ -1457,6 +1548,13 @@ LSave:          dc.b "Save",0
 LUse:           dc.b "Use",0
 LCancel:        dc.b "Cancel",0
 LOK:            dc.b "OK",0
+LUpdate:        dc.b "Check for updates...",0
+MUpdate:        dc.b "Check for updates...",0
+UpdTitle:       dc.b "AmiSnip Preferences",0
+UpdText:        dc.b "AmiSnipUpdate was not found next to",10
+                dc.b "AmiSnipPrefs. Please install AmiSnip again.",0
+UpdName:        dc.b "AmiSnipUpdate",0
+NilName:        dc.b "NIL:",0
 FieldSample:    dc.b "Copy to clipboard + save",0
 CF0:            dc.b "IFF ILBM",0
 CF1:            dc.b "PNG",0
@@ -1489,7 +1587,7 @@ KeyA:           dc.b "?",0
 KeyQ:           dc.b "Q",0
 KeyD:           dc.b "D",0
 KeyL:           dc.b "L",0
-AL1:            dc.b "AmiSnip 1.3",0
+AL1:            dc.b "AmiSnip 1.4",0
 AL2:            dc.b "Screen area capture commodity",0
 AL3:            dc.b "by Amigatronics",0
 AL4:            dc.b "https://amigatronics.com",0
@@ -1533,7 +1631,8 @@ InnerW:         ds.l 1
 InnerH:         ds.l 1
 CBW:            ds.l 1
 CBH:            ds.l 1
-Gads:           ds.l 16
+Gads:           ds.l 20
+UpdCmd:         ds.b 256
 SL_Get:         ds.l 1
 ; about
 AbWin:          ds.l 1

@@ -87,7 +87,7 @@ Start:
 .exit:  move.l  d7,d0
         rts
 
-        dc.b    "$VER: AmiSnip 1.3 (22.11.2026) by Amigatronics",0
+        dc.b    "$VER: AmiSnip 1.4 (27.12.2026) by Amigatronics",0
         even
 
 ;---------------------------------------------------------------------
@@ -753,8 +753,26 @@ SetupNative:
         sub.l   a0,a0
         CALL    AllocBitMap
         move.l  d0,BrightBM
-        beq     .fail
-        move.l  SrcBM,a0
+        bne     .gotb
+        ; not enough chip memory: retry without the dimming plane, and
+        ; as a last resort use the screen's own bitmap (no copy)
+        tst.l   CanDim
+        beq     .usesrc
+        clr.l   CanDim
+        move.l  ScrW,d0
+        move.l  ScrH,d1
+        move.l  NDepth,d2
+        moveq   #BMF_CLEAR|BMF_DISPLAYABLE,d3
+        sub.l   a0,a0
+        CALL    AllocBitMap
+        move.l  d0,BrightBM
+        bne     .gotb
+.usesrc:
+        move.l  SrcBM,BrightBM
+        move.l  SrcBM,DimBM
+        move.l  #1,BrightIsSrc
+        bra     .ok
+.gotb:  move.l  SrcBM,a0
         move.l  BrightBM,a1
         move.l  PlaneMask,d7
         bsr     CopyFull
@@ -981,18 +999,60 @@ SetupRTG:
         moveq   #0,d0
         lea     Pal,a1
         CALL    GetRGB32
-.nopal: move.l  ScrW,d0
+.nopal: ; pen of every pixel with graphics ReadPixelArray8 (P96/CGX patch
+        ; it); rows are padded to 16 pixels
+        move.l  ScrW,d0
+        add.l   #15,d0
+        and.l   #-16,d0
+        move.l  d0,ChunkyMod
         mulu.w  ScrH+2,d0
         move.l  SysBase,a6
-        moveq   #0,d1
+        move.l  #$10000,d1              ; MEMF_CLEAR
         CALL    AllocVec
         move.l  d0,Chunky
         beq     .fail
+        ; temporary rastport: one line of 8 bitplanes in chip memory
+        move.l  ChunkyMod,d0
+        lsr.l   #3,d0
+        move.l  d0,LineBPR
+        lsl.l   #3,d0
+        move.l  #$10002,d1              ; MEMF_CHIP|MEMF_CLEAR
+        CALL    AllocVec
+        move.l  d0,TmpLine
+        beq     .fail
+        move.l  GfxBase,a6
+        lea     TmpLineBM,a0
+        moveq   #8,d0
+        move.l  ChunkyMod,d1
+        moveq   #1,d2
+        CALL    InitBitMap
+        lea     TmpLineBM+8,a0
+        move.l  TmpLine,d0
+        moveq   #8-1,d1
+.tp:    move.l  d0,(a0)+
+        add.l   LineBPR,d0
+        dbra    d1,.tp
+        lea     TmpRP,a1
+        CALL    InitRastPort
+        move.l  #TmpLineBM,TmpRP+4
+        move.l  SrcRP,a0
+        moveq   #0,d0
+        moveq   #0,d1
+        move.l  ScrW,d2
+        subq.l  #1,d2
+        move.l  ScrH,d3
+        subq.l  #1,d3
+        move.l  Chunky,a2
+        lea     TmpRP,a1
+        CALL    ReadPixelArray8
+        tst.l   d0
+        bne     .gotpix
+        ; not supported here: try CyberGraphX ReadPixelArray (LUT8)
         move.l  CgxBase,a6
         move.l  Chunky,a0
         moveq   #0,d0
         moveq   #0,d1
-        move.l  ScrW,d2
+        move.l  ChunkyMod,d2
         move.l  SrcRP,a1
         moveq   #0,d3
         moveq   #0,d4
@@ -1000,11 +1060,16 @@ SetupRTG:
         move.l  ScrH,d6
         moveq   #RECTFMT_LUT8,d7
         CALL    ReadPixelArray
-        move.l  Chunky,a0
+.gotpix:
         move.l  OrigRGB,a1
         lea     Pal,a2
+        moveq   #0,d4                   ; row
+.er:    move.l  d4,d0
+        move.l  ChunkyMod,d1
+        bsr     Mul32
+        add.l   Chunky,d0
+        move.l  d0,a0
         move.l  ScrW,d1
-        mulu.w  ScrH+2,d1
 .ex:    moveq   #0,d0
         move.b  (a0)+,d0
         mulu.w  #12,d0
@@ -1014,6 +1079,9 @@ SetupRTG:
         move.b  8(a3),(a1)+
         subq.l  #1,d1
         bne     .ex
+        addq.l  #1,d4
+        cmp.l   ScrH,d4
+        blt     .er
         move.l  SysBase,a6
         move.l  Chunky,a1
         CALL    FreeVec
@@ -1247,9 +1315,11 @@ FreeCapture:
 .b2:    clr.l   DimBM
         move.l  BrightBM,d0
         beq     .b3
+        tst.l   BrightIsSrc             ; the screen's own bitmap: not ours
+        bne     .b4
         move.l  d0,a0
         CALL    FreeBitMap
-        clr.l   BrightBM
+.b4:    clr.l   BrightBM
 .b3:    rts
 
 ;=====================================================================
@@ -2978,7 +3048,7 @@ LibTable:
         dc.l    AslName,38,AslBase,0
         dc.l    0
 
-FreeList:       dc.l OrigRGB,DimRGB,Chunky,RawBuf,OutBuf,IdxBuf,RGBOwn,0
+FreeList:       dc.l OrigRGB,DimRGB,Chunky,TmpLine,RawBuf,OutBuf,IdxBuf,RGBOwn,0
 
 DimMuls:        dc.w 256,170,105,50
 FrameColors:    dc.l $FFFFFF,$FFE000,$00D0FF,$FF3030,$30FF30
@@ -3166,10 +3236,10 @@ ClipName:       dc.b "clipboard.device",0
 NilName:        dc.b "NIL:",0
 PubPortName:    dc.b "AmiSnip",0
 CxNameStr:      dc.b "AmiSnip",0
-CxTitleStr:     dc.b "AmiSnip 1.3 by Amigatronics",0
+CxTitleStr:     dc.b "AmiSnip 1.4 by Amigatronics",0
 CxDescrStr:     dc.b "Capture a screen area. Show = preferences",0
 Template:       dc.b "QUIT/S,CX_PRIORITY/K/N",0
-UsageStr:       dc.b "AmiSnip 1.3 by Amigatronics",10
+UsageStr:       dc.b "AmiSnip 1.4 by Amigatronics",10
                 dc.b "Usage: AmiSnip [QUIT] [CX_PRIORITY=<n>]",10,0
 TTPri:          dc.b "CX_PRIORITY",0
 PrefsCmd:       dc.b "SYS:Prefs/AmiSnipPrefs",0
@@ -3293,6 +3363,10 @@ OutAction:      ds.l 1
 OutOK:          ds.l 1
 FileFmt:        ds.l 1
 PopFmt:         ds.l 1
+TmpLine:        ds.l 1
+ChunkyMod:      ds.l 1
+LineBPR:        ds.l 1
+BrightIsSrc:    ds.l 1
 ExplFmt:        ds.l 1
 IdxBuf:         ds.l 1
 RGBOwn:         ds.l 1
@@ -3394,6 +3468,8 @@ GPal:           ds.b 768
 FmtArgs:        ds.l 2
 RowPtrs:        ds.l 8
 TmpRP:          ds.b 100
+        cnop    0,4
+TmpLineBM:      ds.b 40
 LabelBuf:       ds.b 32
 FileNameBuf:    ds.b 64
 PathBuf:        ds.b 304
